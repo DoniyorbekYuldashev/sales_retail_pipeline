@@ -1,0 +1,10 @@
+# Packages the pipeline needs inside the Airflow container (Airflow itself is already in the image).
+# Installed with the image's own constraints file, so nothing here can break Airflow's dependencies.
+# mlflow-skinny = MLflow client only (no server, no UI): enough to log runs to the host server.
+lightgbm==4.7.0
+pandas
+numpy
+psycopg[binary]>=3.2
+python-dotenv>=1.0
+mlflow-skinny==3.18.0
+pytest>=8.0

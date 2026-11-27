@@ -1,0 +1,97 @@
+# The whole pipeline on a Linux server: three containers, one private network.
+#
+#   warehouse  PostgreSQL 16 = sales_dw (+ sales_dw_test for pytest)   127.0.0.1:${WAREHOUSE_PORT:-15432}
+#   mlflow     MLflow tracking server (SQLite + artifacts in a volume)  127.0.0.1:${MLFLOW_PORT:-15000}
+#   airflow    Airflow 3 standalone + the pipeline code (read-only)    127.0.0.1:${AIRFLOW_PORT:-18080}
+#
+# Inside the network the containers find each other by service name (warehouse, mlflow), so no
+# host.docker.internal and no pg_hba.conf edits. Ports are bound to 127.0.0.1 only: open the UIs through an
+# SSH tunnel. Unusual port numbers so nothing clashes with other services on a shared server.
+#
+# Use server/stack.sh, which runs:  docker compose --env-file .env -f server/docker-compose.yml ...
+
+name: sales-pipeline
+
+services:
+  warehouse:
+    image: postgres:16
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${DW_NAME:-sales_dw}
+      POSTGRES_USER: ${DW_USER:-sales_dw_user}
+      POSTGRES_PASSWORD: ${DW_PASSWORD:?set DW_PASSWORD in .env}
+      DW_TEST_NAME: ${DW_TEST_NAME:-sales_dw_test}
+    volumes:
+      - warehouse_data:/var/lib/postgresql/data
+      - ./initdb:/docker-entrypoint-initdb.d:ro   # creates sales_dw_test on the first start
+    ports:
+      - "127.0.0.1:${WAREHOUSE_PORT:-15432}:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\""]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+    mem_limit: 512m
+
+  mlflow:
+    build:
+      context: .
+      dockerfile: mlflow.Dockerfile
+    image: sales-mlflow:3.18.0
+    restart: unless-stopped
+    command:
+      - mlflow
+      - server
+      - --backend-store-uri=sqlite:////mlflow/mlflow.db
+      - --artifacts-destination=/mlflow/artifacts
+      - --serve-artifacts
+      - --host=0.0.0.0
+      - --port=5000
+      - --workers=1
+      - --allowed-hosts=mlflow,mlflow:5000,localhost,localhost:5000,localhost:${MLFLOW_PORT:-15000},127.0.0.1,127.0.0.1:${MLFLOW_PORT:-15000}
+    volumes:
+      - mlflow_data:/mlflow
+    ports:
+      - "127.0.0.1:${MLFLOW_PORT:-15000}:5000"
+    mem_limit: 768m
+
+  airflow:
+    build: ../airflow
+    image: sales-airflow:3.3.2
+    command: standalone
+    restart: unless-stopped
+    depends_on:
+      warehouse:
+        condition: service_healthy
+      mlflow:
+        condition: service_started
+    env_file:
+      - ../.env                          # DB_* (source) and DW_NAME / DW_USER / DW_PASSWORD
+    environment:
+      PIPELINE_ENV_FILE: /dev/null       # settings come from the environment only
+      DW_HOST: warehouse
+      DW_PORT: "5432"
+      MLFLOW_TRACKING_URI: http://mlflow:5000
+      PYTHONPATH: /opt/pipeline
+      PYTHONIOENCODING: utf-8
+      PYTHONDONTWRITEBYTECODE: "1"
+      MLFLOW_DISABLE_AGENT_HINT: "1"
+      AIRFLOW__CORE__DAGS_FOLDER: /opt/pipeline/airflow/dags
+      AIRFLOW__CORE__LOAD_EXAMPLES: "False"
+      AIRFLOW__CORE__SIMPLE_AUTH_MANAGER_ALL_ADMINS: "True"   # no login; the port is localhost-only
+      AIRFLOW__CORE__PARALLELISM: "1"
+      AIRFLOW__CORE__MAX_ACTIVE_TASKS_PER_DAG: "1"
+      AIRFLOW__API__WORKERS: "1"
+      AIRFLOW__DAG_PROCESSOR__PARSING_PROCESSES: "1"
+      AIRFLOW__DAG_PROCESSOR__REFRESH_INTERVAL: "60"
+    volumes:
+      - ..:/opt/pipeline:ro
+      - airflow_home:/opt/airflow
+    ports:
+      - "127.0.0.1:${AIRFLOW_PORT:-18080}:8080"
+    mem_limit: 2g
+
+volumes:
+  warehouse_data:
+  mlflow_data:
+  airflow_home:

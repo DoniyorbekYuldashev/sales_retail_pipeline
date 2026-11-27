@@ -20,6 +20,11 @@ catboost_info/
 lightning_logs/
 data_inventory/*.json
 
+# pipeline runtime state (MLflow store, Airflow home)
+mlflow/
+airflow/logs/
+airflow/home/
+
 # editors / OS
 .vscode/
 .idea/

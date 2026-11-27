@@ -1,0 +1,50 @@
+# One container running `airflow standalone`: API server + UI, scheduler, DAG processor and triggerer,
+# with a SQLite metadata database (fine for one person learning, never for production).
+#
+# What lives where:
+#   - the pipeline code is this repository, mounted read-only at /opt/pipeline (no copy in the image,
+#     so editing a file on Windows changes what the next task runs);
+#   - the DAG file is airflow/dags/ inside that mount;
+#   - Airflow's own state (SQLite DB, logs, generated config) is the named volume `airflow_home`,
+#     which lives inside Docker's Linux VM: SQLite file locking is not reliable on a Windows bind mount;
+#   - the warehouse (PostgreSQL 16) and the MLflow server stay on Windows; the container reaches
+#     them through the special name host.docker.internal.
+#
+# Start:  docker compose -f airflow/docker-compose.yml up -d --build
+# UI:     http://localhost:8080   (no login: SIMPLE_AUTH_MANAGER_ALL_ADMINS, bound to localhost only)
+# Stop:   docker compose -f airflow/docker-compose.yml down        (add -v to also delete Airflow's state)
+
+name: sales-airflow
+
+services:
+  airflow:
+    build: .
+    image: sales-airflow:3.3.2
+    command: standalone
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8080:8080"          # only this PC can open the UI
+    env_file:
+      - ${PIPELINE_ENV_FILE:-../.env}  # DB_* (source) and DW_* (warehouse) credentials
+    environment:
+      DW_HOST: host.docker.internal                       # the Postgres on the Windows host
+      MLFLOW_TRACKING_URI: http://host.docker.internal:5000
+      PYTHONPATH: /opt/pipeline
+      PYTHONIOENCODING: utf-8
+      MLFLOW_DISABLE_AGENT_HINT: "1"
+      AIRFLOW__CORE__DAGS_FOLDER: /opt/pipeline/airflow/dags
+      AIRFLOW__CORE__LOAD_EXAMPLES: "False"
+      AIRFLOW__CORE__SIMPLE_AUTH_MANAGER_ALL_ADMINS: "True"
+      # keep it light: one task at a time, one API worker, one DAG-parsing process
+      AIRFLOW__CORE__PARALLELISM: "1"
+      AIRFLOW__CORE__MAX_ACTIVE_TASKS_PER_DAG: "1"
+      AIRFLOW__API__WORKERS: "1"
+      AIRFLOW__DAG_PROCESSOR__PARSING_PROCESSES: "1"
+      AIRFLOW__DAG_PROCESSOR__REFRESH_INTERVAL: "60"
+    volumes:
+      - ..:/opt/pipeline:ro
+      - airflow_home:/opt/airflow
+    mem_limit: 2g
+
+volumes:
+  airflow_home:
