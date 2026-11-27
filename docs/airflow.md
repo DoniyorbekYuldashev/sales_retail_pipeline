@@ -14,9 +14,11 @@ python -m pipeline.run --start '{{ data_interval_start }}' --end '{{ data_interv
 
 ## One light container
 
-- Image `apache/airflow:slim-3.3.2-python3.12`: pinned version, the "slim" flavour (~0.5 GB instead of
-  1.1 GB), plus LightGBM, pandas, psycopg and the MLflow client (`mlflow-skinny`). They are installed
-  with Airflow's own constraints file, so they cannot break Airflow's dependencies.
+- Image: pinned Airflow 3.3.2 on Python 3.12. The laptop uses the "slim" flavour
+  (`apache/airflow:slim-3.3.2-python3.12`, ~0.5 GB instead of 1.1 GB). The server uses the full
+  `apache/airflow:3.3.2-python3.12`, because it was already there, so there's nothing to download. On top of
+  that come LightGBM, pandas, psycopg and the MLflow client (`mlflow-skinny`). They are installed with
+  Airflow's own constraints file, so they cannot break Airflow's dependencies.
 - `airflow standalone` runs the API server/UI, scheduler, DAG processor and triggerer in one container on
   SQLite. Parallelism 1, one API worker, one parsing process, capped at 2 GB.
 - Airflow's state (SQLite DB, logs) lives in a Docker **named volume**: SQLite locking is unreliable on a

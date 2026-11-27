@@ -56,7 +56,11 @@ services:
     mem_limit: 768m
 
   airflow:
-    build: ../airflow
+    build:
+      context: ../airflow
+      args:
+        # the full official image, already present on the server: no base-image download
+        AIRFLOW_IMAGE: ${AIRFLOW_IMAGE:-apache/airflow:3.3.2-python3.12}
     image: sales-airflow:3.3.2
     command: standalone
     restart: unless-stopped

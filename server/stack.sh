@@ -21,6 +21,7 @@ if [ ! -f .env ]; then
   exit 1
 fi
 
+export COMPOSE_BAKE=false   # use the classic builder (buildx is not installed everywhere)
 DC=(${DOCKER:-docker} compose --env-file .env -f server/docker-compose.yml)
 cmd="${1:-}"
 shift || true
