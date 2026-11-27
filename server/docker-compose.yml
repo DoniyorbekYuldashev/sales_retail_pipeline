@@ -53,7 +53,7 @@ services:
       - mlflow_data:/mlflow
     ports:
       - "127.0.0.1:${MLFLOW_PORT:-15000}:5000"
-    mem_limit: 768m
+    mem_limit: 2g
 
   airflow:
     build:
@@ -93,7 +93,7 @@ services:
       - airflow_home:/opt/airflow
     ports:
       - "127.0.0.1:${AIRFLOW_PORT:-18080}:8080"
-    mem_limit: 2g
+    mem_limit: 3g
 
 volumes:
   warehouse_data:
