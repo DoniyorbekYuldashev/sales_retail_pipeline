@@ -78,6 +78,7 @@ services:
       MLFLOW_TRACKING_URI: http://mlflow:5000
       PYTHONPATH: /opt/pipeline
       PYTHONIOENCODING: utf-8
+      PYTHONUNBUFFERED: "1"            # print log lines immediately, not at the end
       PYTHONDONTWRITEBYTECODE: "1"
       MLFLOW_DISABLE_AGENT_HINT: "1"
       AIRFLOW__CORE__DAGS_FOLDER: /opt/pipeline/airflow/dags

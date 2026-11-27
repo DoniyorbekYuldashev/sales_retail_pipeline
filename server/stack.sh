@@ -31,9 +31,9 @@ case "$cmd" in
   down)    "${DC[@]}" down "$@" ;;
   ps)      "${DC[@]}" ps "$@" ;;
   logs)    "${DC[@]}" logs --tail 100 -f "$@" ;;
-  check)   "${DC[@]}" exec airflow python -m pipeline.check ;;
-  cli)     "${DC[@]}" exec airflow python -m pipeline.run "$@" ;;
-  status)  "${DC[@]}" exec airflow python -m pipeline.status "$@" ;;
+  check)   "${DC[@]}" exec airflow python -u -m pipeline.check ;;
+  cli)     "${DC[@]}" exec airflow python -u -m pipeline.run "$@" ;;
+  status)  "${DC[@]}" exec airflow python -u -m pipeline.status "$@" ;;
   test)    "${DC[@]}" exec -w /opt/pipeline airflow python -m pytest -q -p no:cacheprovider "$@" ;;
   airflow) "${DC[@]}" exec airflow airflow "$@" ;;
   psql)    "${DC[@]}" exec warehouse sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB"' ;;
